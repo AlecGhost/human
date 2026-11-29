@@ -83,10 +83,10 @@ impl Agent {
         reasoning: Reasoning,
         prompt: &str,
     ) -> Result<String, Box<dyn Error>> {
-        let workspace = tempfile::Builder::new().prefix("human-").tempdir()?;
         let mut command = Command::new(executable);
-        command.current_dir(workspace.path());
-        let input = self.prepare(&mut command, workspace.path(), model, reasoning, prompt)?;
+        // Avoid loading the caller's project settings.
+        command.current_dir("/");
+        let input = self.prepare(&mut command, model, reasoning, prompt);
         let result = run_agent(command, &input)
             .map_err(|error| format!("could not run {}: {error}", self.executable()))?;
         if !result.status.success() {
@@ -110,11 +110,10 @@ impl Agent {
     fn prepare(
         self,
         command: &mut Command,
-        workspace: &Path,
         model: &str,
         reasoning: Reasoning,
         prompt: &str,
-    ) -> io::Result<String> {
+    ) -> String {
         let effort = reasoning.name();
         match self {
             Self::Claude => {
@@ -169,10 +168,12 @@ impl Agent {
                 ]);
             }
             Self::Agy => {
-                write_agy_agent(workspace)?;
                 command.args([
-                    "--agent",
-                    "human-translator",
+                    "--settings",
+                    r#"{"permissions":{"deny":[
+                        "read_file(*)", "write_file(*)", "command(*)", "unsandboxed(*)",
+                        "read_url(*)", "execute_url(*)", "download_url(*)", "mcp(*)"
+                    ]}}"#,
                     "--model",
                     model,
                     "--effort",
@@ -185,10 +186,10 @@ impl Agent {
                 ]);
                 let message =
                     serde_json::json!({ "event": "user", "message": { "content": prompt } });
-                return Ok(format!("{message}\n"));
+                return format!("{message}\n");
             }
         }
-        Ok(prompt.to_owned())
+        prompt.to_owned()
     }
 
     fn response(self, stdout: &[u8]) -> Result<String, Box<dyn Error>> {
@@ -240,17 +241,6 @@ fn run_agent(mut command: Command, input: &str) -> io::Result<std::process::Outp
         }
         Ok(output)
     })
-}
-
-fn write_agy_agent(workspace: &Path) -> io::Result<()> {
-    let agents = workspace.join(".agents/agents");
-    fs::create_dir_all(&agents)?;
-    fs::write(
-        agents.join("human-translator.md"),
-        "---\nname: human-translator\ndescription: Translate human language into shell commands.\n\
-         tools: []\nmainAgent: true\nsubagent: false\ncommandExecutionPolicy: off\n---\n\
-         Translate each request into shell syntax without calling tools or executing commands.\n",
-    )
 }
 
 #[derive(Deserialize)]
