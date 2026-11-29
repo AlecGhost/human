@@ -16,11 +16,28 @@ It is still registered as part of your history
 and can be recovered with `arrow-up`
 in case you are not happy with the generated shell command.
 
+## Installation
+
+From the repository, install the binary with Cargo and make sure it is on your `PATH`.
+
+```sh
+cargo install --locked --path .
+```
+
+Add the line for your shell to its startup file, using the absolute path to this checkout.
+
+| Shell | Startup file | Line to add |
+| --- | --- | --- |
+| Bash 4.4+ | `~/.bashrc` | `source "/path/to/human/shell/human.bash"` |
+| Zsh | `~/.zshrc` | `source "/path/to/human/shell/human.zsh"` |
+| Fish 4+ | `~/.config/fish/config.fish` | `source "/path/to/human/shell/human.fish"` |
+
 ## Bring Your Own Subscription
 
 `human` will use your local `claude`, `codex` or `agy`.
-In order to provide a fast response,
-tools are disabled and low reasoning is used.
+All three use low reasoning by default. Tools are disabled for Claude and Codex.
+For Agy, `human` denies file, command, URL and MCP actions per request
+and instructs the model to use none of its available tools.
 
 ## Settings
 
@@ -28,6 +45,7 @@ These defaults can be changed in your `~/human.toml`.
 You can set:
 
 | Setting   | Values                  | Default                                   |
+|-----------|-------------------------|-------------------------------------------|
 | agent     | `claude`,`codex`,`agy`  | whatever is installed, in order of values |
 | model     | any available           | `sonnet`,`terra`,`neon`                   |
 | reasoning | `low`, `medium`, `high` | `low`                                     |
