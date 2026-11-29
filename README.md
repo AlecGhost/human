@@ -1,4 +1,4 @@
-# human
+# human ¯\_(ツ)_/¯
 
 **human**, a portmanteau of "humane" and `man`,
 allows you to skip the RTFM step
