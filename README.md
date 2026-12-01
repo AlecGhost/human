@@ -41,7 +41,13 @@ and instructs the model to use none of its available tools.
 
 ## Settings
 
-These defaults can be changed in your `~/human.toml`.
+Configure defaults in `~/.human.toml`.
+To use a different file for one invocation, pass `--config PATH`:
+
+```sh
+echo 'list files' | human --config ./project.toml
+```
+
 You can set:
 
 | Setting   | Values                  | Default                                   |

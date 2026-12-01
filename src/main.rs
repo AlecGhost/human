@@ -4,7 +4,7 @@ use std::env;
 use std::error::Error;
 use std::fs;
 use std::io::{self, Read, Write};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use serde::Deserialize;
@@ -20,15 +20,18 @@ struct Settings {
 }
 
 impl Settings {
-    fn load() -> Result<Self, Box<dyn Error>> {
-        let Some(home) = env::home_dir() else {
+    fn load(config: Option<PathBuf>) -> Result<Self, Box<dyn Error>> {
+        let use_default = config.is_none();
+        let Some(path) = config.or_else(|| env::home_dir().map(|home| home.join(".human.toml")))
+        else {
             return Ok(Self::default());
         };
-        let path = home.join("human.toml");
         match fs::read_to_string(&path) {
             Ok(content) => toml::from_str(&content)
                 .map_err(|error| format!("{}: {error}", path.display()).into()),
-            Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(Self::default()),
+            Err(error) if use_default && error.kind() == io::ErrorKind::NotFound => {
+                Ok(Self::default())
+            }
             Err(error) => Err(format!("{}: {error}", path.display()).into()),
         }
     }
@@ -83,21 +86,26 @@ fn main() -> ExitCode {
 }
 
 fn run() -> Result<(), Box<dyn Error>> {
+    const USAGE: &str = "Usage: human [--config PATH] [bash|zsh|fish|sh] < request";
     let mut args = env::args_os().skip(1);
-    let argument = args.next();
-    let usage = "Usage: human [bash|zsh|fish|sh] < request";
-    if args.next().is_some() {
-        return Err(usage.into());
-    }
-    let shell = match argument.as_deref().and_then(|arg| arg.to_str()) {
-        Some("--help" | "-h") => {
-            println!("{usage}");
-            return Ok(());
+    let mut config = None;
+    let mut shell = None;
+    while let Some(argument) = args.next() {
+        match argument.to_str() {
+            Some("--help" | "-h") => {
+                println!("{USAGE}");
+                return Ok(());
+            }
+            Some("--config") if config.is_none() => {
+                config = Some(PathBuf::from(
+                    args.next().ok_or("--config requires a path")?,
+                ));
+            }
+            Some(name) if shell.is_none() => shell = Some(Shell::parse(name).ok_or(USAGE)?),
+            _ => return Err(USAGE.into()),
         }
-        Some(name) => Shell::parse(name).ok_or(usage)?,
-        None if argument.is_none() => Shell::from_environment(),
-        None => return Err(usage.into()),
-    };
+    }
+    let shell = shell.unwrap_or_else(Shell::from_environment);
 
     let mut request = String::new();
     io::stdin().read_to_string(&mut request)?;
@@ -105,7 +113,7 @@ fn run() -> Result<(), Box<dyn Error>> {
         return Ok(());
     }
 
-    let settings = Settings::load()?;
+    let settings = Settings::load(config)?;
     let (agent, executable) = Agent::select(settings.agent)?;
     let model = settings.model.as_deref().unwrap_or(agent.default_model());
     let prompt = format!(
