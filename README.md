@@ -1,4 +1,4 @@
-# human ¯\_(ツ)_/¯
+# human ¯\\_(ツ)_/¯
 
 **human**, a portmanteau of "humane" and `man`,
 allows you to skip the RTFM step
@@ -24,7 +24,7 @@ From the repository, install the binary with Cargo and make sure it is on your `
 cargo install --locked --path .
 ```
 
-Add the line for your shell to its startup file, using the absolute path to this checkout.
+Add the following line to your startup file.
 
 | Shell | Startup file | Line to add |
 | --- | --- | --- |
